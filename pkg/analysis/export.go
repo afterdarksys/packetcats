@@ -27,7 +27,7 @@ func (r Report) Write(w io.Writer, format string) error {
 		return fmt.Errorf("unknown report format %q", format)
 	}
 	columns := []string{"frame", "time", "bytes", "protocol", "src", "dst"}
-	for _, key := range strings.Fields("truncated ttl hops ttl_warning udp_stream echo echo_id seq rtt missing_before order duplicate_of headers") {
+	for _, key := range strings.Fields("link vlan decode_error truncated ttl hops ttl_warning udp_stream echo echo_id seq rtt missing_before order duplicate_of headers") {
 		for _, row := range r.Packets {
 			if row[key] != "" {
 				columns = append(columns, key)
