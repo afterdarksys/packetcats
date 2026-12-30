@@ -13,7 +13,8 @@ func DNSModule() *starlarkstruct.Module {
 	return &starlarkstruct.Module{
 		Name: "dns",
 		Members: starlark.StringDict{
-			"query": starlark.NewBuiltin("query", dnsQuery),
+			"question": starlark.NewBuiltin("question", dnsQuestion),
+			"query":    starlark.NewBuiltin("query", dnsQuery),
 		},
 	}
 }
@@ -28,7 +29,7 @@ func dnsQuery(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple,
 	resolver := net.DefaultResolver
 
 	answers := starlark.NewList(nil)
-	
+
 	switch qtype {
 	case "A", "AAAA":
 		ips, err := resolver.LookupIPAddr(context.Background(), domain)

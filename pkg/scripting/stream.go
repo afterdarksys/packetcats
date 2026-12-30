@@ -2,16 +2,24 @@ package scripting
 
 import (
 	"fmt"
+
 	"os"
 
+	"github.com/afterdarksys/packetcats/pkg/capture"
 	"github.com/google/gopacket"
-	"github.com/google/gopacket/pcap"
+	"github.com/google/gopacket/layers"
 	"go.starlark.net/starlark"
 )
 
 // RunStream executes a Starlark script and checks for a `packet_hook` function.
 // It then reads a pcap format stream from STDIN and calls the hook on each packet.
 func RunStream(scriptPath string) error {
+	return DecodeCapture(scriptPath, "-", "")
+}
+
+// DecodeCapture filters a libpcap capture before passing raw bytes to packet_hook.
+// A path of "-" reads stdin.
+func DecodeCapture(scriptPath, path, filter string) error {
 	if _, err := os.Stat(scriptPath); os.IsNotExist(err) {
 		return fmt.Errorf("script not found: %s", scriptPath)
 	}
@@ -57,15 +65,7 @@ func RunStream(scriptPath string) error {
 		return fmt.Errorf("'packet_hook' must be a function")
 	}
 
-	handle, err := pcap.OpenOfflineFile(os.Stdin)
-	if err != nil {
-		return fmt.Errorf("error opening stdin pcap (are you piping a valid pcap stream?): %v", err)
-	}
-	defer handle.Close()
-
-	packetSource := gopacket.NewPacketSource(handle, handle.LinkType())
-	for packet := range packetSource.Packets() {
-		data := packet.Data()
+	return capture.Read(path, filter, func(data []byte, _ gopacket.CaptureInfo, _ layers.LinkType) {
 		_, err := starlark.Call(thread, hookFn, starlark.Tuple{starlark.Bytes(data)}, nil)
 		if err != nil {
 			if evalErr, ok := err.(*starlark.EvalError); ok {
@@ -74,7 +74,5 @@ func RunStream(scriptPath string) error {
 				fmt.Fprintf(os.Stderr, "packet_hook error: %v\n", err)
 			}
 		}
-	}
-
-	return nil
+	})
 }

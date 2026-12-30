@@ -1,0 +1,11 @@
+{
+  "target": "192.168.50.10",
+  "group": "239.192.0.10",
+  "cases": [
+    {"name":"tcp echo", "protocol":"tcp", "port":7001, "expect":"allow"},
+    {"name":"udp echo", "protocol":"udp", "port":7002, "expect":"deny"},
+    {"name":"ping", "protocol":"icmp", "expect":"allow"},
+    {"name":"join", "protocol":"igmp", "expect":"allow"},
+    {"name":"group data", "protocol":"multicast", "port":7003, "expect":"allow"}
+  ]
+}

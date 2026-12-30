@@ -23,6 +23,8 @@ func PacketModule() *starlarkstruct.Module {
 			"new_icmp_echo": starlark.NewBuiltin("new_icmp_echo", packetNewICMPEcho),
 			"new_payload":   starlark.NewBuiltin("new_payload", packetNewPayload),
 			"assemble":      starlark.NewBuiltin("assemble", packetAssemble),
+			"diff":          starlark.NewBuiltin("diff", packetDiff),
+			"entropy":       starlark.NewBuiltin("entropy", packetEntropy),
 			"send":          starlark.NewBuiltin("send", packetSend),
 		},
 	}
@@ -90,7 +92,8 @@ func packetNewIPv4(thread *starlark.Thread, b *starlark.Builtin, args starlark.T
 func packetNewTCP(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
 	var srcPort, dstPort int
 	var flags *starlark.Dict
-	if err := starlark.UnpackArgs(b.Name(), args, kwargs, "src_port", &srcPort, "dst_port", &dstPort, "flags?", &flags); err != nil {
+	var seq, ack uint32
+	if err := starlark.UnpackArgs(b.Name(), args, kwargs, "src_port", &srcPort, "dst_port", &dstPort, "flags?", &flags, "seq?", &seq, "ack?", &ack); err != nil {
 		return nil, err
 	}
 
@@ -98,13 +101,18 @@ func packetNewTCP(thread *starlark.Thread, b *starlark.Builtin, args starlark.Tu
 		SrcPort: layers.TCPPort(srcPort),
 		DstPort: layers.TCPPort(dstPort),
 		Window:  14600,
+		Seq:     seq, Ack: ack,
 	}
 
 	if flags != nil {
 		for _, k := range flags.Keys() {
 			val, _, _ := flags.Get(k)
 			keyStr, _ := k.(starlark.String)
-			isSet := bool(val.(starlark.Bool))
+			flag, ok := val.(starlark.Bool)
+			if !ok {
+				return nil, fmt.Errorf("TCP flag %s must be a boolean", k)
+			}
+			isSet := bool(flag)
 			switch string(keyStr) {
 			case "syn":
 				tcp.SYN = isSet
@@ -141,7 +149,7 @@ func packetNewICMPEcho(thread *starlark.Thread, b *starlark.Builtin, args starla
 		return nil, err
 	}
 	icmp := &layers.ICMPv4{
-		TypeCode: layers.ICMPv4TypeEchoRequest,
+		TypeCode: layers.CreateICMPv4TypeCode(layers.ICMPv4TypeEchoRequest, 0),
 		Id:       uint16(id),
 		Seq:      uint16(seq),
 	}
@@ -172,12 +180,12 @@ func packetAssemble(thread *starlark.Thread, b *starlark.Builtin, args starlark.
 		if !ok {
 			return nil, fmt.Errorf("list item %d is not a valid layer object", i)
 		}
-		
+
 		// If we see IPv4, remember it to link to TCP/UDP for checksumming
 		if ip, ok := wrapper.Layer.(*layers.IPv4); ok {
 			networkLayer = ip
 		}
-		
+
 		// Map up Protocol on IPv4 if we see Transport layers
 		if networkLayer != nil {
 			if ip, ok := networkLayer.(*layers.IPv4); ok {

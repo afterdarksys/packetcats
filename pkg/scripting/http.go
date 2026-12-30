@@ -14,8 +14,9 @@ func HTTPModule() *starlarkstruct.Module {
 	return &starlarkstruct.Module{
 		Name: "http",
 		Members: starlark.StringDict{
-			"get":  starlark.NewBuiltin("get", httpGet),
-			"post": starlark.NewBuiltin("post", httpPost),
+			"request": starlark.NewBuiltin("request", httpRequest),
+			"get":     starlark.NewBuiltin("get", httpGet),
+			"post":    starlark.NewBuiltin("post", httpPost),
 		},
 	}
 }
@@ -42,10 +43,10 @@ func doReq(req *http.Request) (starlark.Value, error) {
 	}
 
 	return starlarkstruct.FromStringDict(starlark.String("response"), starlark.StringDict{
-		"status":      starlark.MakeInt(resp.StatusCode),
-		"body":        starlark.String(string(body)),
-		"body_bytes":  starlark.Bytes(body),
-		"headers":     headersDict,
+		"status":     starlark.MakeInt(resp.StatusCode),
+		"body":       starlark.String(string(body)),
+		"body_bytes": starlark.Bytes(body),
+		"headers":    headersDict,
 	}), nil
 }
 
